@@ -1,0 +1,114 @@
+services:
+  prometheus:
+    image: prom/prometheus
+    container_name: prometheus-demo-prometheus-server
+    volumes:
+      - prometheus-data:/prometheus
+      - ./config:/config/
+    ports:
+      - "34005:9090"
+    command:
+      - "--config.file=/config/prometheus.yml"
+    networks:
+      - prometheus-demo-network
+
+  grafana:
+    image: grafana/grafana
+    container_name: prometheus-demo-grafana
+    environment:
+      - GF_SECURITY_ADMIN_USER=admin
+      - GF_SECURITY_ADMIN_PASSWORD=admin
+    ports:
+      - "34006:3000"
+    volumes:
+      - grafana-data:/var/lib/grafana
+    depends_on:
+      - prometheus
+    networks:
+      - prometheus-demo-network
+
+  alloy:
+    image: grafana/alloy
+    container_name: prometheus-demo-alloy
+    ports:
+      - "34007:8080"
+    volumes:
+      - ./config/config.alloy:/etc/alloy/config.alloy
+      - /var/run/docker.sock:/var/run/docker.sock
+    command:
+      - run
+      - /etc/alloy/config.alloy
+      - --storage.path=/var/lib/alloy/data
+      - --server.http.listen-addr=0.0.0.0:12345
+    env_file:
+      - ./.env
+    depends_on:
+      - prometheus
+      - loki
+      - grafana
+      - user-service
+      - order-service
+      - api-gateway
+    networks:
+      - prometheus-demo-network
+
+  loki:
+    image: grafana/loki
+    container_name: prometheus-demo-loki
+    ports:
+      - "34008:3100"
+    command: -config.file=/etc/loki/local-config.yaml
+    depends_on:
+      - grafana
+    networks:
+      - prometheus-demo-network
+
+  api-gateway:
+    build: ./prometheus-api-gateway
+    container_name: prometheus-demo-api-gateway
+    env_file:
+      - ./.env
+    ports:
+      - "34001:${API_GATEWAY_PORT}"
+    depends_on:
+      - prometheus
+      - user-service
+      - order-service
+    networks:
+      - prometheus-demo-network
+
+  user-service:
+    build: ./prometheus-user-service
+    container_name: prometheus-demo-user-service
+    env_file:
+      - ./.env
+    ports:
+      - "34002:${USER_SERVICE_PORT}" # Puerto interno para la comunicación entre microservicios
+      - "34402:${USER_SERVICE_HTTP_PORT}" # Puerto interno para las métricas
+    depends_on:
+      - prometheus
+    networks:
+      - prometheus-demo-network
+
+  order-service:
+    build: ./prometheus-order-service
+    container_name: prometheus-demo-order-service
+    env_file:
+      - ./.env
+    ports:
+      - "34003:${ORDER_SERVICE_PORT}" # Puerto interno para la comunicación entre microservicios
+      - "34403:${ORDER_SERVICE_HTTP_PORT}" # Puerto interno para las métricas
+    depends_on:
+      - prometheus
+    networks:
+      - prometheus-demo-network
+
+volumes:
+  prometheus-data:
+    driver: local
+  grafana-data:
+    driver: local
+
+networks:
+  prometheus-demo-network:
+    driver: bridge

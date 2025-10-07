@@ -1,0 +1,64 @@
+logging {
+	level = "debug"
+
+	// Forward internal logs to the local Loki instance.
+	write_to = [loki.process.example.receiver]
+}
+
+loki.process "example" {
+   forward_to = [loki.relabel.alloy_logs.receiver]
+
+      stage.labels {
+        values = {
+            version = string.format("Hello%s", constants.version),
+        }
+    }
+}
+
+loki.relabel "alloy_logs"{
+	rule {
+		target_label = "instance"
+		replacement = string.format("version%s", constants.version)
+	}
+
+	rule {
+		target_label = "job"
+		replacement = "integrations/self"
+	}
+
+	forward_to = [loki.write.loki.receiver]
+}
+
+discovery.docker "flog_scrape" {
+	host             = "unix:///var/run/docker.sock"
+	refresh_interval = "5s"
+}
+
+discovery.relabel "flog_scrape" {
+	targets = []
+
+	rule {
+		source_labels = ["__meta_docker_container_name"]
+		regex         = "/(.*)"
+		target_label  = "container"
+	}
+}
+
+loki.source.docker "flog_scrape" {
+	host             = "unix:///var/run/docker.sock"
+	targets          = discovery.docker.flog_scrape.targets
+	forward_to       = [loki.write.loki.receiver]
+	relabel_rules    = discovery.relabel.flog_scrape.rules
+	refresh_interval = "5s"
+}
+
+// Write to Loki instance
+loki.write "loki" {
+	endpoint {
+		url = string.format(
+			"http://%s:%s/loki/api/v1/push",
+			coalesce(sys.env("LOKI_HOST"), "loki"),
+      coalesce(sys.env("LOKI_PORT"), "3100"),
+		)
+	}
+}
