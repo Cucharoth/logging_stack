@@ -42,7 +42,7 @@ Credenciales de Grafana por defecto:
 -   usuario: admin
 -   contraseña: admin
 
-Una vez en Grafana, puedes dirigirte a `Dashboard`
+Una vez en Grafana, puedes dirigirte a `Dashboard` y seleccionar DEMO
 
 ![dashboard](/public/images/dashboard.png)
 
@@ -255,7 +255,11 @@ Con las fuentes de datos configuradas, puedes dirigirte a `Dashboard` e importar
 
 ![import_dashboard](/public/images/import_dashboard.png)
 
-Puedes encontrar el archivo necesario en `./grafana/dashboard/DEMO-DASHBOARD.json`
+Puedes encontrar el archivo necesario en `./grafana/IMPORT-THIS.json`
+
+Tendrás que seleccionar las fuentes de datos disponibles.
+
+![import_form](/public/images/import_form.png)
 
 listo!, ya puedes realizar peticiones para ver las métricas y logs.
 
